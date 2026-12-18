@@ -196,7 +196,7 @@
     var sh = new THREE.Mesh(GEO.shadow, new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.28, depthWrite: false }));
     sh.rotation.x = -Math.PI / 2; sh.position.y = 0.012; scene.add(sh);
     scene.add(grp);
-    grp.scale.setScalar(0.95);
+    grp.scale.setScalar(1.05);
     return { g: grp, body: body, head: headG, armL: armL, armR: armR, legL: legL, legR: legR, sh: sh, ph: Math.random() * 6, face: team === 0 ? 0 : Math.PI };
   }
 
@@ -305,14 +305,16 @@
     marker.position.set(c.x * S, c.y + 2.55 + Math.sin(t * 6) * 0.08, c.z * S); marker.rotation.y = t * 2;
     marker.visible = sim.phase !== 'over';
     drawScoreboard(sim); if (scoreBoard) scoreBoard.visible = false;
-    // máy quay: phía sau sân nhà, bám theo người điều khiển
-    // máy quay lùi xa sau biên ngang sân nhà, thấp vừa phải để thấy chiều sâu sang sân đối thủ
-    var portrait = H > W, tx = (c.x * 0.5 + b.x * 0.12) * S, back = portrait ? 22 : 19.5, up = portrait ? 14 : 12.8;
-    if (sim.phase === 'serve' && sim.serveTeam === 0) { tx = c.x * 0.6; }
-    camPos.lerp(tmpV.set(tx, up, Math.max(back, c.z * S + 8)), Math.min(1, dt * 3));
-    var ly = 0.4 + Math.min(1.2, Math.max(0, b.y - 3) * 0.25);
-    camLook.lerp(tmpV.set(tx * 0.7, ly, -1.6 - (portrait ? 1.2 : 0)), Math.min(1, dt * 3.5));
-    if (st.snap) { camPos.set(tx, up, back); camLook.set(tx * 0.7, ly, -1.6); st.snap = false; }
+    // máy quay kiểu góc nhìn thứ ba (như game gốc): ngay sau lưng người mình đang điều khiển,
+    // cao vừa phải, nhìn qua lưới sang sân đối thủ. Kéo nhẹ về phía vòng bóng để luôn thấy chỗ cần chạy.
+    var fx = c.x * S, fz = c.z * S;
+    if (pl && pl.team === 0 && sim.phase === 'rally') { fx = fx * 0.6 + pl.x * S * 0.4; fz = Math.max(fz, pl.z * S); }
+    var dist = 10, up = 6.6 + Math.max(0, b.y - 4) * 0.2;
+    var cz = Math.max(fz + dist, 10.5), cx = fx * 0.85;
+    var lz = Math.min(fz - 3.5, -3.5), ly = 0 + Math.min(1.4, Math.max(0, b.y - 3) * 0.3);
+    camPos.lerp(tmpV.set(cx, up, cz), Math.min(1, dt * 6));
+    camLook.lerp(tmpV.set(fx * 0.75, ly, lz), Math.min(1, dt * 6));
+    if (st.snap) { camPos.set(cx, up, cz); camLook.set(fx * 0.75, ly, lz); st.snap = false; }
     camera.position.copy(camPos);
     if (st.shake > 0) camera.position.add(tmpV.set((Math.random() - 0.5) * st.shake, (Math.random() - 0.5) * st.shake, 0));
     camera.lookAt(camLook);
@@ -321,7 +323,7 @@
   function resize(w, h) {
     W = w; H = h; renderer.setSize(w, h, false);
     camera.aspect = w / h;
-    var hf = 68 * Math.PI / 180, vf = 2 * Math.atan(Math.tan(hf / 2) / camera.aspect) * 180 / Math.PI;
+    var hf = 70 * Math.PI / 180, vf = 2 * Math.atan(Math.tan(hf / 2) / camera.aspect) * 180 / Math.PI;
     camera.fov = Math.max(44, Math.min(80, vf)); camera.updateProjectionMatrix();
   }
   function project(x, y, z) {

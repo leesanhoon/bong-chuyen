@@ -307,7 +307,7 @@
     ctx.fillStyle = '#fff'; ctx.fillRect(W - pz - 10 * U + pz * 0.33, 10 * U + pz * 0.28, pz * 0.12, pz * 0.44); ctx.fillRect(W - pz - 10 * U + pz * 0.55, 10 * U + pz * 0.28, pz * 0.12, pz * 0.44);
     game.buttons.push({ x: W - pz - 10 * U, y: 10 * U, w: pz, h: pz, fn: function () { game.paused = !game.paused; } });
     if (!IS_TOUCH) txt(store.diff === 'easy' ? 'DỄ' : store.diff === 'hard' ? 'KHÓ' : 'VỪA', 14 * U, 22 * U, 12 * U, 'rgba(255,255,255,0.7)', 'left', 800);
-    if (game.help > 0) drawHelp();
+    if (game.help > 0 && sim.phase === 'serve') drawHelp();
     if (game.paused) drawPause();
   }
   function drawHelp() {
@@ -408,7 +408,7 @@
     render(d);
     requestAnimationFrame(frame);
   }
-  game.step = function (n, draw) { for (var i = 0; i < (n || 1); i++) update(DT); if (draw !== false) render(DT); };
+  var pend = 0; game.step = function (n, draw) { n = n || 1; for (var i = 0; i < n; i++) update(DT); pend += n * DT; if (draw !== false) { render(Math.min(pend, 0.25)); pend = 0; } };
   game.start = startMatch;
   if (Q.get('scene') === 'play') startMatch();
   if (!MANUAL) requestAnimationFrame(frame); else render(DT);
