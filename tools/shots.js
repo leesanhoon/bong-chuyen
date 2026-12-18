@@ -15,7 +15,7 @@ const { chromium } = require(process.env.PW || 'playwright-core');
     const want = ['dig', 'spike', 'block'];
     for (const k of want) {
       const r = await pg.evaluate((k) => {
-        game.autoplay = true;
+        game.autoplay = true; const ap = GFX3.project(2.6, 0, -6.2); game.mouse = { x: ap.x, y: ap.y };
         for (let i = 0; i < 60 * 90; i++) {
           game.step(1, i % 6 === 0);
           const s = game.sim, pl = s.plan;

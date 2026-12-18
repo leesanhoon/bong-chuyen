@@ -54,7 +54,7 @@
   };
 
   // ---------- điều khiển ----------
-  var MOVE = { ArrowLeft: 'l', KeyA: 'l', ArrowRight: 'r', KeyD: 'r', ArrowUp: 'u', KeyW: 'u', ArrowDown: 'd', KeyS: 'd' };
+  var MOVE = { KeyA: 'l', KeyD: 'r', KeyW: 'u', KeyS: 'd' };
   var pending = { act: false, tip: false };
   window.addEventListener('keydown', function (e) {
     audio();
@@ -68,8 +68,6 @@
     if (game.scene === 'play') {
       if (code === 'KeyP' || code === 'Escape') { game.paused = !game.paused; return; }
       if (game.paused) { if (code === 'Enter' || code === 'Space') game.paused = false; if (code === 'KeyQ') toTitle(); return; }
-      if (code === 'Space' || code === 'KeyK' || code === 'Enter') pending.act = true;
-      if (code === 'KeyJ' || code === 'KeyL') pending.tip = true;
       if (code === 'KeyH') game.help = game.help > 0 ? 0 : 99;
     } else if (game.scene === 'title') {
       if (code === 'Digit1') setDiff('easy'); if (code === 'Digit2') setDiff('normal'); if (code === 'Digit3') setDiff('hard');
@@ -79,6 +77,8 @@
       if (code === 'Enter' || code === 'Space' || code === 'KeyR') startMatch();
       if (code === 'Escape') toTitle();
     }
+    if (code === 'Mouse0' && game.scene === 'play' && !game.paused) pending.act = true;
+    if (code === 'Mouse2' && game.scene === 'play' && !game.paused) pending.tip = true;
     if (code === 'KeyN') { store.muted = !store.muted; save(); if (!store.muted) audio(); }
   }
   game.press = press;
@@ -98,14 +98,29 @@
     if (game.scene === 'play' && !game.paused && IS_TOUCH && p.x < W * 0.55 && !game.pad.on) {
       game.pad = { on: true, id: e.pointerId, ox: p.x, oy: p.y, x: p.x, y: p.y };
       cv.setPointerCapture && cv.setPointerCapture(e.pointerId);
-    } else if (game.scene === 'play' && !IS_TOUCH) pending.act = true;
+    } else if (game.scene === 'play' && !IS_TOUCH && !game.paused) { if (e.button === 2) pending.tip = true; else pending.act = true; }
   });
+  cv.addEventListener('pointermove', function (e) { if (e.pointerType === 'mouse') { game.mouse = { x: e.clientX, y: e.clientY }; } });
   cv.addEventListener('pointermove', function (e) { if (game.pad.on && e.pointerId === game.pad.id) { game.pad.x = e.clientX; game.pad.y = e.clientY; } });
   function up(e) { if (game.pad.on && e.pointerId === game.pad.id) game.pad.on = false; for (var k in game.btn) if (game.btn[k] === e.pointerId) delete game.btn[k]; }
   cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
   cv.addEventListener('contextmenu', function (e) { e.preventDefault(); });
   window.addEventListener('blur', function () { game.keys = {}; game.pad.on = false; if (game.scene === 'play') game.paused = true; });
 
+  game.mouse = null;
+  // điểm chuột chỉ trên sân đối thủ (toạ độ luật); null nếu chuột không ở sân đối thủ
+  function mouseAim() {
+    if (!game.mouse || IS_TOUCH) return null;
+    var p = G3.unproject(game.mouse.x, game.mouse.y);
+    if (!p || p.z > -0.3) return null;
+    return { x: Math.max(-4.3, Math.min(4.3, p.x)), z: Math.max(-8.8, Math.min(-0.6, p.z)) };
+  }
+  function aimView(sim) {
+    if (game.scene !== 'play' || game.paused || IS_TOUCH) return null;
+    var hk = sim.hint(); if (hk !== 'serve' && hk !== 'spike') return null;
+    var a = mouseAim(); if (!a) return null;
+    return { x: a.x, z: a.z, on: true };
+  }
   function input() {
     var mx = (game.keys.r ? 1 : 0) - (game.keys.l ? 1 : 0), mz = (game.keys.d ? 1 : 0) - (game.keys.u ? 1 : 0);
     if (game.pad.on) {
@@ -113,7 +128,7 @@
       if (d > R) { game.pad.ox = game.pad.x - dx / d * R; game.pad.oy = game.pad.y - dy / d * R; dx = dx / d * R; dy = dy / d * R; d = R; }
       if (d > 6 * U) { mx = dx / R; mz = dy / R; }
     }
-    var o = { mx: mx, mz: mz, act: pending.act, tip: pending.tip };
+    var o = { mx: mx, mz: mz, act: pending.act, tip: pending.tip, aim: mouseAim() };
     pending.act = pending.tip = false;
     return o;
   }
@@ -164,7 +179,7 @@
     if (ev.type === 'whiff') pop('TRƯỢT', sim.pl(0, sim.ctrl).x, 2.4, sim.pl(0, sim.ctrl).z, '#ff9a9a');
     if (ev.type === 'serve' && ev.team === 0) {
       var t = { ace: ['PHÁT MẠNH!', '#6dff8a'], soft: ['PHÁT AN TOÀN', '#ffffff'], net: ['VÀO LƯỚI!', '#ff6b6b'], long: ['QUÁ MẠNH!', '#ff6b6b'] }[ev.quality];
-      var s = sim.pl(0, 5); pop(t[0], s.x, 2.6, s.z, t[1]); SFX.bump();
+      var s = sim.pl(0, VB.SV); pop(t[0], s.x, 2.6, s.z, t[1]); SFX.bump();
     } else if (ev.type === 'serve') SFX.bump();
     if (ev.type === 'point') {
       SFX.whistle(); var mine = ev.team === 0;
@@ -228,12 +243,12 @@
     var tg = sim.setTarget(); txt('Tới ' + tg + ' điểm, cách 2', W / 2, y + h + 10 * U, 10 * U, 'rgba(255,255,255,0.6)', 'center', 600);
   }
   var HINT_PC = {
-    serve: 'Bấm SPACE khi thanh lực vào vùng xanh  •  giữ ←/→ để nhắm góc',
-    dig: 'Chạy vào vòng tròn • bấm SPACE khi bóng xuống ngang hông',
+    serve: 'Rê chuột vào sân đối thủ để chọn chỗ phát • CLICK TRÁI khi thanh lực vào vùng xanh',
+    dig: 'WASD chạy vào vòng tròn • CLICK TRÁI khi bóng xuống ngang hông',
     out: 'Bóng sắp ra ngoài — đứng yên cũng được điểm!',
-    spike: 'Chạy tới vòng vàng • bấm SPACE để bật nhảy, giữ hướng để nhắm • J = bỏ nhỏ',
-    free: 'Bóng chạm thứ 3: chạy vào vòng, bấm SPACE đẩy bóng sang',
-    block: 'Đối thủ sắp đập: đứng trước người đập, bấm SPACE nhảy chắn',
+    spike: 'Chạy tới vòng vàng • rê chuột chọn chỗ đập • CLICK TRÁI bật nhảy đập • CLICK PHẢI bỏ nhỏ',
+    free: 'Bóng chạm thứ 3: chạy vào vòng, CLICK TRÁI đẩy bóng sang',
+    block: 'Đối thủ sắp đập: đứng trước người đập, CLICK TRÁI nhảy chắn',
     wait: 'Đối thủ phát bóng…', ready: ''
   };
   var HINT_TOUCH = {
@@ -312,7 +327,7 @@
   }
   function drawHelp() {
     var lines = IS_TOUCH ? ['Kéo cần bên trái để chạy', 'Nút vàng: phát / đỡ / đập / chắn', 'Vòng trắng = chỗ bóng rơi', 'Vòng vàng = chỗ bật nhảy đập']
-      : ['← ↑ → ↓ / WASD: chạy', 'SPACE: phát / đỡ / đập / chắn', 'J: bỏ nhỏ   •   P: tạm dừng   •   H: ẩn/hiện', 'Vòng trắng = chỗ bóng rơi, vòng vàng = chỗ đập'];
+      : ['WASD: chạy', 'Chuột trái: phát / đỡ / đập / chắn', 'Rê chuột vào sân đối thủ: chọn chỗ đập, phát', 'Chuột phải: bỏ nhỏ  •  Esc: tạm dừng', 'Vòng trắng = chỗ bóng rơi, vòng vàng = chỗ đập'];
     var w = Math.min(300 * U, W - 20), h = (lines.length * 18 + 20) * U, x = 10 * U, y = 70 * U;
     if (IS_TOUCH || W < 700) x = (W - w) / 2;
     ctx.globalAlpha = Math.min(1, game.help);
@@ -340,7 +355,7 @@
     ctx.fillStyle = grd; ctx.fillRect(0, 0, W, H);
     var ty = H * 0.15, ts = Math.min(56 * U, W / 8.5);
     txt('BÓNG CHUYỀN', W / 2, ty, ts, '#ffd23f', 'center', 800, '#1a1306');
-    txt('3D • 6 ĐẤU 6', W / 2, ty + ts * 0.72, 15 * U, '#fff', 'center', 800, 'rgba(0,0,0,0.5)');
+    txt('3D • 4 ĐẤU 4', W / 2, ty + ts * 0.72, 15 * U, '#fff', 'center', 800, 'rgba(0,0,0,0.5)');
     var bw = Math.min(100 * U, (W - 60) / 3), bh = 50 * U, gap = 10 * U, y = Math.max(ty + ts * 0.72 + 50 * U, H * 0.36), x0 = W / 2 - (bw * 3 + gap * 2) / 2;
     txt('ĐỘ KHÓ', W / 2, y - 18 * U, 12 * U, 'rgba(255,255,255,0.75)', 'center', 800);
     [['easy', 'DỄ'], ['normal', 'VỪA'], ['hard', 'KHÓ']].forEach(function (d, i) {
@@ -357,7 +372,7 @@
     rrect((W - sw) / 2, sy, sw, 56 * U, 28 * U, '#ffd23f'); txt('VÀO TRẬN', W / 2, sy + 28 * U, 22 * U, '#1a1306', 'center', 800);
     ctx.restore();
     game.buttons.push({ x: (W - sw) / 2, y: sy, w: sw, h: 56 * U, fn: startMatch });
-    txt(IS_TOUCH ? 'Kéo cần bên trái để chạy, nút vàng để đỡ, đập, chắn' : 'Phím mũi tên để chạy • SPACE để đỡ, đập, chắn • Enter để vào trận', W / 2, Math.min(H - 14 * U, sy + 76 * U), 11 * U, 'rgba(255,255,255,0.7)', 'center', 600);
+    txt(IS_TOUCH ? 'Kéo cần bên trái để chạy, nút vàng để đỡ, đập, chắn' : 'WASD để chạy • chuột trái để đỡ, đập, chắn • rê chuột để nhắm chỗ đập', W / 2, Math.min(H - 14 * U, sy + 76 * U), 11 * U, 'rgba(255,255,255,0.7)', 'center', 600);
     // tắt tiếng
     var mz = 34 * U; rrect(W - mz - 10 * U, 10 * U, mz, mz, 9 * U, 'rgba(10,14,26,0.7)'); speaker(W - mz / 2 - 10 * U, 10 * U + mz / 2, mz * 0.5, store.muted);
     game.buttons.push({ x: W - mz - 10 * U, y: 10 * U, w: mz, h: mz, fn: function () { store.muted = !store.muted; save(); audio(); } });
@@ -390,7 +405,8 @@
 
   function render(dt) {
     var sim = game.scene === 'title' ? game.demo : game.sim;
-    G3.draw(sim, { shake: game.shake, hype: game.hype, snap: game.snap }, dt, game.t); game.snap = false;
+    G3.draw(sim, { shake: game.shake, hype: game.hype, snap: game.snap, aim: sim ? aimView(sim) : null }, dt, game.t);
+    cv.style.cursor = game.scene === 'play' && !game.paused ? 'crosshair' : 'default'; game.snap = false;
     ctx.setTransform(DPR, 0, 0, DPR, 0, 0); ctx.clearRect(0, 0, W, H); game.buttons = [];
     if (game.scene === 'title') drawTitle();
     else if (game.scene === 'play') drawPlay(sim);

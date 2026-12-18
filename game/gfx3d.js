@@ -5,7 +5,7 @@
   var S = 1.2; // giãn sân khi vẽ (luật vẫn tính theo sân 9x18) -> sân rộng, cầu thủ có chỗ chạy
   var Q = new URLSearchParams(location.search), CHEAP = Q.get('render') === 'cheap', MOBILE = (('ontouchstart' in window) || navigator.maxTouchPoints > 0) && Math.min(screen.width, screen.height) < 900;
   var renderer, scene, camera, W = 800, H = 600;
-  var players = [], ballM, ballShadow, ringL, ringA, ringB, marker, trail = [], trailM, confetti = null;
+  var aimM = null, ray = new THREE.Raycaster(), ground = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), ndc = new THREE.Vector2(), players = [], ballM, ballShadow, ringL, ringA, ringB, marker, trail = [], trailM, confetti = null;
   var camPos = new THREE.Vector3(0, 7, 16), camLook = new THREE.Vector3(0, 1, -2), tmpV = new THREE.Vector3();
   var SKIN = [0xf6d2b0, 0xeec29c, 0xd9a57c, 0xf9dcc4, 0xc98f64];
   var HAIR = [0x2a1d16, 0x3b2a20, 0x111111, 0x6b3b1e, 0xd9b45a, 0x7a2d1a, 0x2b2b44, 0x4a2c1a];
@@ -35,7 +35,7 @@
     var sc = sun.shadow.camera; sc.left = -14; sc.right = 14; sc.top = 16; sc.bottom = -16; sc.near = 1; sc.far = 50;
     sun.shadow.bias = -0.0008; scene.add(sun);
     buildArena(); buildNet();
-    for (var i = 0; i < 12; i++) players.push(buildPlayer(i < 6 ? 0 : 1, i % 6));
+    for (var i = 0; i < 2 * VB.N; i++) players.push(buildPlayer(i < VB.N ? 0 : 1, i % VB.N));
     buildBall(); buildRings();
   }
 
@@ -175,7 +175,7 @@
   }
   function buildPlayer(team, idx) {
     var T = TEAM[team], seedR = (team * 7 + idx * 13) % 17, grp = new THREE.Group();
-    var shirtC = idx === 4 ? T.libero : T.shirt, skinC = SKIN[seedR % SKIN.length], hairC = HAIR[(seedR * 3 + idx) % HAIR.length];
+    var shirtC = idx === VB.SV ? T.libero : T.shirt, skinC = SKIN[seedR % SKIN.length], hairC = HAIR[(seedR * 3 + idx) % HAIR.length];
     var body = new THREE.Group(); grp.add(body);
     // thân + quần + đầu (một khối)
     var core = [part(GEO.torso, shirtC, 0, 1.02, 0), part(new THREE.CylinderGeometry(0.3, 0.27, 0.26, 12), T.short, 0, 0.72, 0)];
@@ -223,6 +223,11 @@
     ringL = ring(0xffffff, 0.55, 0.7);
     ringB = ring(0xffffff, 0.12, 0.2);
     ringA = ring(0xffd23f, 0.6, 0.78);
+    aimM = new THREE.Group();
+    var ar = ring(0xff3b3b, 0.42, 0.56); ar.visible = true; ar.position.set(0, 0, 0); scene.remove(ar); aimM.add(ar);
+    var ad = ring(0xff3b3b, 0, 0.12); ad.visible = true; scene.remove(ad); aimM.add(ad);
+    [0, 1, 2, 3].forEach(function (k) { var t = new THREE.Mesh(new THREE.PlaneGeometry(0.06, 0.3), new THREE.MeshBasicMaterial({ color: 0xff3b3b, transparent: true, depthWrite: false, side: THREE.DoubleSide })); t.rotation.x = -Math.PI / 2; t.rotation.z = k * Math.PI / 2; t.position.set(Math.sin(k * Math.PI / 2) * 0.72, 0.02, Math.cos(k * Math.PI / 2) * 0.72); aimM.add(t); });
+    aimM.position.y = 0.025; aimM.visible = false; scene.add(aimM);
     marker = new THREE.Mesh(new THREE.ConeGeometry(0.17, 0.32, 4), new THREE.MeshBasicMaterial({ color: 0xffd23f }));
     marker.rotation.x = Math.PI; scene.add(marker);
   }
@@ -261,7 +266,7 @@
   function draw(sim, st, dt, t) {
     var i, p, v;
     if (ledBoards.length) for (i = 0; i < ledBoards.length; i++) ledBoards[i].offset.x = (t * 0.05) % 1;
-    for (i = 0; i < 12; i++) {
+    for (i = 0; i < players.length; i++) {
       p = sim.players[i]; v = players[i];
       v.g.position.set(p.x * S, p.y, p.z * S);
       var df = p.face - v.face; while (df > Math.PI) df -= Math.PI * 2; while (df < -Math.PI) df += Math.PI * 2;
@@ -305,6 +310,8 @@
     marker.position.set(c.x * S, c.y + 2.55 + Math.sin(t * 6) * 0.08, c.z * S); marker.rotation.y = t * 2;
     marker.visible = sim.phase !== 'over';
     drawScoreboard(sim); if (scoreBoard) scoreBoard.visible = false;
+    var aim = st.aim; aimM.visible = !!aim;
+    if (aim) { aimM.position.set(aim.x * S, 0.025, aim.z * S); aimM.rotation.y = t * 1.5; aimM.scale.setScalar(aim.on ? 1.7 + 0.15 * Math.sin(t * 12) : 1.3); aimM.children.forEach(function (m) { m.material.opacity = aim.on ? 0.95 : 0.45; }); }
     // máy quay kiểu góc nhìn thứ ba (như game gốc): ngay sau lưng người mình đang điều khiển,
     // cao vừa phải, nhìn qua lưới sang sân đối thủ. Kéo nhẹ về phía vòng bóng để luôn thấy chỗ cần chạy.
     var fx = c.x * S, fz = c.z * S;
@@ -330,6 +337,12 @@
     tmpV.set(x * S, y, z * S).project(camera);
     return { x: (tmpV.x + 1) / 2 * W, y: (1 - tmpV.y) / 2 * H, vis: tmpV.z < 1 };
   }
+  // toạ độ màn hình -> điểm trên mặt sân (toạ độ luật, đã chia S)
+  function unproject(sx, sy) {
+    ndc.set(sx / W * 2 - 1, -(sy / H) * 2 + 1); ray.setFromCamera(ndc, camera);
+    var hit = ray.ray.intersectPlane(ground, tmpV); if (!hit) return null;
+    return { x: hit.x / S, z: hit.z / S };
+  }
   function info() { return renderer.info.render; }
-  root.GFX3 = { init: init, draw: draw, resize: resize, project: project, info: info };
+  root.GFX3 = { init: init, draw: draw, resize: resize, project: project, unproject: unproject, info: info };
 })(window);

@@ -17,11 +17,13 @@
   };
   // Vị trí theo hệ toạ độ riêng của mỗi đội: [x tính từ bên trái đội đó, khoảng cách tới lưới]
   // 0,1,2 hàng trên (1 = chuyền hai) ; 3,4,5 hàng dưới (5 = người phát bóng)
+  // 4 đấu 4: 0 = chủ công trái, 1 = chuyền hai (sát lưới), 2 = chủ công phải, 3 = phòng thủ sau / người phát bóng
+  var N = 4, SV = 3;
   var F = {
-    home: [[-2.8, 2.2], [0.9, 1.4], [2.8, 2.2], [-2.8, 6.6], [0, 7.4], [2.8, 6.6]],
-    def:  [[-2.4, 0.8], [0.2, 0.8], [2.4, 0.8], [-3.0, 6.4], [0, 7.6], [3.0, 6.4]],
-    recv: [[-2.8, 3.8], [0.9, 1.2], [2.8, 3.8], [-2.8, 6.9], [0, 7.5], [2.8, 6.9]],
-    atk:  [[-3.4, 3.7], [0.6, 1.0], [3.4, 3.7], [-2.6, 6.2], [0, 6.8], [2.6, 6.2]]
+    home: [[-2.5, 3.0], [0.8, 1.3], [2.5, 3.0], [0, 6.8]],
+    def:  [[-2.3, 0.8], [0.4, 0.8], [2.7, 5.0], [-1.4, 6.9]],
+    recv: [[-2.4, 4.4], [0.9, 1.2], [2.4, 4.4], [0, 7.3]],
+    atk:  [[-3.3, 3.6], [0.6, 1.0], [3.3, 3.6], [0, 6.6]]
   };
   var NAMES = ['Đội Bạn', 'Đội Máy'];
   function sgn(team) { return team === 0 ? 1 : -1; }
@@ -38,19 +40,19 @@
     this.t = 0; this.events = [];
     this.score = [0, 0]; this.sets = [0, 0]; this.setNo = 0; this.setScores = [];
     this.players = [];
-    for (var team = 0; team < 2; team++) for (var i = 0; i < 6; i++) {
+    for (var team = 0; team < 2; team++) for (var i = 0; i < N; i++) {
       var w = W(team, F.home[i][0], F.home[i][1]);
       this.players.push({ team: team, idx: i, x: w.x, z: w.z, y: 0, vy: 0, air: false, face: team === 0 ? 0 : Math.PI, act: '', actT: 0, run: 0, jumpT: 0 });
     }
     this.ball = { x: 0, y: 1, z: 6, vx: 0, vy: 0, vz: 0, spike: false, held: true, spin: 0, fault: false, hits: 0 };
-    this.serveTeam = 0; this.ctrl = 5; this.plan = null; this.cpuBlock = null;
+    this.serveTeam = 0; this.ctrl = SV; this.plan = null; this.cpuBlock = null;
     this.touches = [0, 0]; this.lastTeam = -1; this.lastIdx = -1; this.lastKind = '';
     this.nextAtk = [0, 2]; this.buf = 0; this.tipBuf = false; this.lock = 0; this.rally = 0;
     this.meter = 0; this.status = 'play'; this.winner = -1; this.stats = { kills: 0, blocks: 0, aces: 0, digs: 0, errors: 0, points: 0 };
     this.startServe();
   }
   var P = Sim.prototype;
-  P.pl = function (team, idx) { return this.players[team * 6 + idx]; };
+  P.pl = function (team, idx) { return this.players[team * N + idx]; };
   P.ev = function (o) { this.events.push(o); };
   P.setTarget = function () { return this.format === 'bo3' ? (this.setNo === 2 ? 15 : 25) : 15; };
   P.setsNeeded = function () { return this.format === 'bo3' ? 2 : 1; };
@@ -85,30 +87,30 @@
   // ---------- phát bóng ----------
   P.startServe = function () {
     this.phase = 'serve'; this.phaseT = 0; this.tossT = 0; this.plan = null; this.cpuBlock = null;
-    this.touches = [0, 0]; this.lastTeam = this.serveTeam; this.lastIdx = 5; this.rally = 0; this.lastKind = 'serve';
+    this.touches = [0, 0]; this.lastTeam = this.serveTeam; this.lastIdx = SV; this.rally = 0; this.lastKind = 'serve';
     var b = this.ball; b.held = true; b.vx = b.vy = b.vz = 0; b.spike = false; b.fault = false;
-    var s = this.pl(this.serveTeam, 5), w = W(this.serveTeam, 2.2, 9.9);
+    var s = this.pl(this.serveTeam, SV), w = W(this.serveTeam, 2.2, 9.9);
     s.x = w.x; s.z = w.z; s.act = 'hold'; s.actT = 0;
-    if (this.serveTeam === 0) this.ctrl = 5;
+    if (this.serveTeam === 0) this.ctrl = SV;
     this.cpuServeAt = 1.1 + this.rng() * 0.6;
     this.ev({ type: 'serveReady', team: this.serveTeam });
   };
-  P.toss = function (power, aimX) {
-    var s = this.pl(this.serveTeam, 5), b = this.ball;
-    this.tossT = 0.46; this.tossPow = power; this.tossAim = aimX;
+  P.toss = function (power, aimX, aimD) {
+    var s = this.pl(this.serveTeam, SV), b = this.ball;
+    this.tossT = 0.46; this.tossPow = power; this.tossAim = aimX; this.tossD = aimD || 0;
     b.held = false; b.x = s.x; b.z = s.z - sgn(this.serveTeam) * 0.35; b.y = 1.5; b.vx = 0; b.vz = 0; b.vy = 4.4;
     s.act = 'toss'; s.actT = 0;
   };
   P.hitServe = function () {
-    var team = this.serveTeam, s = sgn(team), p = this.pl(team, 5), m = this.tossPow, aim = this.tossAim, out;
+    var team = this.serveTeam, s = sgn(team), p = this.pl(team, SV), m = this.tossPow, aim = this.tossAim, out;
     if (m < 0.33) out = 'net'; else if (m > 0.93) out = 'long'; else if (m >= 0.64 && m <= 0.8) out = 'ace'; else out = 'soft';
     var tz;
     if (out === 'net') this.launchFast(aim * 0.5, 1.5, 0, 13, true);
     else if (out === 'long') { tz = -s * (10.3 + this.rng() * 0.8); this.launchApex(aim, R, tz, 4.4); }
-    else if (out === 'ace') { tz = -s * (6.6 + this.rng() * 1.8); this.launchFast(aim, R, tz, 15.5 + this.rng() * 1.5); }
-    else { tz = -s * (4.5 + this.rng() * 2.5); this.launchApex(aim * 0.8, R, tz, 4.6 + this.rng() * 0.8); }
+    else if (out === 'ace') { tz = -s * (this.tossD ? clamp(this.tossD, 4, 8.6) + (this.rng() - 0.5) * 0.6 : 6.6 + this.rng() * 1.8); this.launchFast(aim + (this.tossD ? (this.rng() - 0.5) * 0.6 : 0), R, tz, 15.5 + this.rng() * 1.5); }
+    else { tz = -s * (this.tossD ? this.tossD + (this.rng() - 0.5) * 2 : 4.5 + this.rng() * 2.5); this.launchApex(aim * 0.8 + (this.tossD ? (this.rng() - 0.5) * 1.5 : 0), R, tz, 4.6 + this.rng() * 0.8); }
     p.act = 'serve'; p.actT = 0;
-    this.phase = 'rally'; this.lastTeam = team; this.lastIdx = 5; this.lastKind = 'serve'; this.ball.spike = out === 'ace';
+    this.phase = 'rally'; this.lastTeam = team; this.lastIdx = SV; this.lastKind = 'serve'; this.ball.spike = out === 'ace';
     this.ev({ type: 'serve', team: team, quality: out });
     this.plan_();
   };
@@ -131,7 +133,7 @@
     var exclude = side === this.lastTeam ? this.lastIdx : -1, idx = -1, best = 1e9, i, p;
     if (kind === 'set' && exclude !== 1) idx = 1;
     if (kind === 'spike' && this.nextAtk[side] !== null && this.nextAtk[side] !== exclude) idx = this.nextAtk[side];
-    if (idx < 0) for (i = 0; i < 6; i++) {
+    if (idx < 0) for (i = 0; i < N; i++) {
       if (i === exclude) continue; p = this.pl(side, i);
       var d = Math.hypot(p.x - C.x, p.z - C.z) + (side === 1 && i === 1 && kind === 'dig' ? 1.2 : 0);
       if (d < best) { best = d; idx = i; }
@@ -252,7 +254,8 @@
     var me = this.pl(0, this.ctrl);
     if (inp.act || inp.tip) {
       if (this.phase === 'serve' && this.serveTeam === 0 && this.tossT <= 0 && b.held) {
-        this.toss(this.meter, inp.mx < -0.3 ? -3.1 : inp.mx > 0.3 ? 3.1 : (this.rng() - 0.5) * 2);
+        var sa = inp.aim && inp.aim.z < -0.5 ? inp.aim : null;
+        this.toss(this.meter, sa ? clamp(sa.x, -4.1, 4.1) : (this.rng() - 0.5) * 2, sa ? clamp(-sa.z, 2, 8.6) : 0);
       } else if (this.phase === 'rally') {
         var pl = this.plan;
         var mineSpike = pl && pl.team === 0 && (pl.kind === 'spike' || pl.kind === 'set') && this.ctrl === (pl.kind === 'spike' ? pl.idx : this.nextAtk[0]);
@@ -266,23 +269,23 @@
 
     // --- di chuyển ---
     var spd = tv('runSpeed', 6.6);
-    for (i = 0; i < 12; i++) {
+    for (i = 0; i < 2 * N; i++) {
       p = this.players[i];
       var tx, tz, speed, human = p.team === 0 && p.idx === this.ctrl;
-      if (human && !(this.phase === 'serve' && this.serveTeam === 0 && p.idx === 5 && false)) {
+      if (human && !(this.phase === 'serve' && this.serveTeam === 0 && p.idx === SV && false)) {
         var mx = inp.mx || 0, mz = inp.mz || 0, m = Math.hypot(mx, mz);
         if (m > 1) { mx /= m; mz /= m; }
-        if (p.air || this.lock > 0 || (this.phase === 'serve' && this.serveTeam === 0 && p.idx === 5 && this.tossT > 0)) { mx = 0; mz = 0; }
-        if (this.phase === 'serve' && this.serveTeam === 0 && p.idx === 5) mz = 0;
+        if (p.air || this.lock > 0 || (this.phase === 'serve' && this.serveTeam === 0 && p.idx === SV && this.tossT > 0)) { mx = 0; mz = 0; }
+        if (this.phase === 'serve' && this.serveTeam === 0 && p.idx === SV) mz = 0;
         p.x = clamp(p.x + mx * spd * dt, -7, 7);
-        p.z = clamp(p.z + mz * spd * dt, 0.35, this.phase === 'serve' && p.idx === 5 ? 9.9 : 12);
+        p.z = clamp(p.z + mz * spd * dt, 0.35, this.phase === 'serve' && p.idx === SV ? 9.9 : 12);
         p.run = Math.hypot(mx, mz) * spd;
         if (m > 0.1) p.face = Math.atan2(mx, mz) + Math.PI;
       } else {
         var f = this.formation(p.team)[p.idx], w = W(p.team, f[0], f[1]);
         tx = w.x; tz = w.z; speed = p.team === 1 ? D.cpuSpeed : 5.4;
         var pl2 = this.plan;
-        if (this.phase === 'serve' && p.idx === 5 && p.team === this.serveTeam) { tx = p.x; tz = p.z; }
+        if (this.phase === 'serve' && p.idx === SV && p.team === this.serveTeam) { tx = p.x; tz = p.z; }
         if (pl2 && pl2.team === p.team && pl2.idx === p.idx && !pl2.failed && this.phase === 'rally') {
           var reactOk = p.team === 0 || this.t - pl2.t0 > D.react;
           if (reactOk) {
@@ -315,7 +318,7 @@
 
     // --- phát bóng ---
     if (this.phase === 'serve') {
-      var sv = this.pl(this.serveTeam, 5);
+      var sv = this.pl(this.serveTeam, SV);
       if (this.tossT > 0) {
         this.tossT -= dt; this.stepBall(dt, false);
         if (this.tossT <= 0) this.hitServe();
@@ -367,9 +370,9 @@
         if (human) {
           var aim = { x: (b.x > 0.5 ? -2.9 : b.x < -0.5 ? 2.9 : 0), z: -6.6 };
           var mi = this.aimIn || {};
-          if (mi.mx < -0.3) aim.x = -3.1; else if (mi.mx > 0.3) aim.x = 3.1;
-          if (mi.mz < -0.3) aim.z = -7.6; else if (mi.mz > 0.3) aim.z = -3.8;
-          if (this.tipBuf) aim.z = -2.4;
+          if (mi.aim && mi.aim.z < -0.3) { aim.x = clamp(mi.aim.x, -4.2, 4.2); aim.z = clamp(mi.aim.z, -8.7, -1.2); }
+          else { if (mi.mx < -0.3) aim.x = -3.1; else if (mi.mx > 0.3) aim.x = 3.1; if (mi.mz < -0.3) aim.z = -7.6; else if (mi.mz > 0.3) aim.z = -3.8; }
+          if (this.tipBuf) aim.z = Math.max(aim.z, -3);
           this.doSpike(0, pl.idx, q, aim, this.tipBuf);
         } else {
           if (this.rng() < D.err) { // máy đập hỏng
@@ -428,7 +431,7 @@
         this.ev({ type: 'net', x: xc, y: yc }); this.plan = null; this.cpuBlock = null;
         return;
       } else if (b.spike) {
-        for (var i = 0; i < 6; i++) {
+        for (var i = 0; i < N; i++) {
           var p = this.pl(into, i);
           if (!p.air || Math.abs(p.z) > 1.4) continue;
           var top = REACH + p.y + 0.22;
@@ -476,7 +479,7 @@
     this.serveTeam = w;
     var tgt = this.setTarget(), setWon = this.score[w] >= tgt && this.score[w] - this.score[1 - w] >= 2;
     this.ev({ type: 'point', team: w, reason: reason, score: this.score.slice(), setPoint: setWon });
-    for (var i = 0; i < 6; i++) { var p = this.pl(w, i); p.act = 'cheer'; p.actT = 0; if (!p.air && this.rng() < 0.6) { p.vy = 4; p.air = true; } }
+    for (var i = 0; i < N; i++) { var p = this.pl(w, i); p.act = 'cheer'; p.actT = 0; if (!p.air && this.rng() < 0.6) { p.vy = 4; p.air = true; } }
     this.pendingSet = setWon;
     if (setWon) {
       this.sets[w]++; this.setScores.push(this.score.slice());
@@ -504,5 +507,5 @@
     return 'ready';
   };
 
-  root.VB = { Sim: Sim, DIFF: DIFF, NAMES: NAMES, CX: CX, CZ: CZ, R: R, REACH: REACH, F: F, W: W, sgn: sgn };
+  root.VB = { N: N, SV: SV, Sim: Sim, DIFF: DIFF, NAMES: NAMES, CX: CX, CZ: CZ, R: R, REACH: REACH, F: F, W: W, sgn: sgn };
 })(typeof window !== 'undefined' ? window : globalThis);
