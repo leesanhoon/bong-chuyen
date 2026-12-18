@@ -35,7 +35,7 @@
     var sc = sun.shadow.camera; sc.left = -14; sc.right = 14; sc.top = 16; sc.bottom = -16; sc.near = 1; sc.far = 50;
     sun.shadow.bias = -0.0008; scene.add(sun);
     buildArena(); buildNet();
-    for (var i = 0; i < 2 * VB.N; i++) players.push(buildPlayer(i < VB.N ? 0 : 1, i % VB.N));
+    setTeams(4);
     buildBall(); buildRings();
   }
 
@@ -116,7 +116,7 @@
     var c = scoreTex.image, g = c.getContext('2d'), w = c.width, h = c.height;
     g.fillStyle = '#0b0f1a'; g.fillRect(0, 0, w, h);
     g.font = '800 26px "Be Vietnam Pro",sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
-    g.fillStyle = '#7fb0ff'; g.fillText('BẠN', 110, 32); g.fillStyle = '#ff8a8a'; g.fillText('MÁY', 402, 32);
+    g.fillStyle = '#7fb0ff'; g.fillText('XANH', 110, 32); g.fillStyle = '#ff8a8a'; g.fillText('ĐỎ', 402, 32);
     g.font = '900 86px "Be Vietnam Pro",sans-serif';
     g.fillStyle = '#ffd23f'; g.fillText(sim.score[0], 110, 104); g.fillText(sim.score[1], 402, 104);
     g.fillStyle = '#fff'; g.font = '800 30px "Be Vietnam Pro",sans-serif'; g.fillText('SET ' + sim.sets[0] + ' - ' + sim.sets[1], 256, 80);
@@ -175,7 +175,7 @@
   }
   function buildPlayer(team, idx) {
     var T = TEAM[team], seedR = (team * 7 + idx * 13) % 17, grp = new THREE.Group();
-    var shirtC = idx === VB.SV ? T.libero : T.shirt, skinC = SKIN[seedR % SKIN.length], hairC = HAIR[(seedR * 3 + idx) % HAIR.length];
+    var shirtC = T.shirt, skinC = SKIN[seedR % SKIN.length], hairC = HAIR[(seedR * 3 + idx) % HAIR.length];
     var body = new THREE.Group(); grp.add(body);
     // thân + quần + đầu (một khối)
     var core = [part(GEO.torso, shirtC, 0, 1.02, 0), part(new THREE.CylinderGeometry(0.3, 0.27, 0.26, 12), T.short, 0, 0.72, 0)];
@@ -234,6 +234,14 @@
 
   // ---------- tư thế ----------
   function lerp(a, b, k) { return a + (b - a) * k; }
+  // dựng lại cầu thủ khi đổi số người mỗi đội
+  var teamN = 0;
+  function setTeams(n) {
+    if (n === teamN) return; teamN = n;
+    players.forEach(function (v) { scene.remove(v.g); scene.remove(v.sh); });
+    players = [];
+    for (var i = 0; i < 2 * n; i++) players.push(buildPlayer(i < n ? 0 : 1, i % n));
+  }
   function pose(v, p, sim, dt, t) {
     var k = Math.min(1, dt * 14), act = p.act, a = p.actT;
     var aL = 0, aR = 0, aLz = 0, aRz = 0, lL = 0, lR = 0, lean = 0, bodyY = 0;
@@ -265,6 +273,7 @@
   var trailBuf = [];
   function draw(sim, st, dt, t) {
     var i, p, v;
+    setTeams(sim.n);
     if (ledBoards.length) for (i = 0; i < ledBoards.length; i++) ledBoards[i].offset.x = (t * 0.05) % 1;
     for (i = 0; i < players.length; i++) {
       p = sim.players[i]; v = players[i];
@@ -293,35 +302,38 @@
     var pos = trailM.geometry.attributes.position, spd = Math.hypot(b.vx, b.vy, b.vz);
     for (i = 0; i < 14; i++) { pos.setXYZ(i, trailBuf[i * 3] || b.x * S, trailBuf[i * 3 + 1] || b.y, trailBuf[i * 3 + 2] || b.z * S); }
     pos.needsUpdate = true; trailM.visible = b.spike && spd > 9 && sim.phase === 'rally';
-    // vòng chỉ chỗ rơi
-    var pl = sim.plan, showL = sim.phase === 'rally' && pl && pl.team === 0 && pl.kind !== 'spike' && !(pl.kind === 'set' && pl.idx !== sim.ctrl);
+    // st.me = ô mình điều khiển (-1 = đang xem). Vòng tròn chỉ hiện cho việc của chính mình.
+    var me = st.me >= 0 ? sim.players[st.me] : null, myT = me ? me.team : 0, F = myT === 1 ? -1 : 1;
+    var pl = sim.plan, mine = me && pl && sim.phase === 'rally' && pl.team === myT;
+    var showL = mine && pl.idx === me.idx && pl.kind !== 'spike' && !sim.isAttacker(me);
     ringL.visible = !!showL;
     if (showL) {
       var tl = Math.max(0, pl.tc - sim.t), sc = 1 + Math.min(1.4, tl * 0.9);
       ringL.position.set(pl.x * S, 0.02, pl.z * S); ringL.scale.setScalar(sc);
-      var me = sim.pl(0, sim.ctrl), near = Math.hypot(me.x - pl.x, me.z - pl.z) < sim.D.reach * 0.9;
+      var near = Math.hypot(me.x - pl.x, me.z - pl.z) < sim.D.reach * 0.9;
       ringL.material.color.setHex(pl.out ? 0xff5a5a : near ? 0x6dff8a : 0xffffff);
       ringB.visible = true; ringB.position.set(pl.lx * S, 0.021, pl.lz * S);
     } else ringB.visible = false;
-    var showA = sim.phase === 'rally' && pl && pl.team === 0 && (pl.kind === 'spike' || pl.kind === 'set') && sim.ctrl === (pl.kind === 'spike' ? pl.idx : sim.nextAtk[0]);
-    ringA.visible = !!(showA && pl.kind === 'spike');
-    if (ringA.visible) { ringA.position.set(pl.x * S, 0.022, (pl.z + 0.3) * S); ringA.scale.setScalar(1 + 0.12 * Math.sin(t * 10)); }
-    var c = sim.pl(0, sim.ctrl);
-    marker.position.set(c.x * S, c.y + 2.55 + Math.sin(t * 6) * 0.08, c.z * S); marker.rotation.y = t * 2;
-    marker.visible = sim.phase !== 'over';
+    ringA.visible = !!(mine && pl.kind === 'spike' && pl.idx === me.idx);
+    if (ringA.visible) { ringA.position.set(pl.x * S, 0.022, (pl.z + 0.3 * F) * S); ringA.scale.setScalar(1 + 0.12 * Math.sin(t * 10)); }
+    // mũi tên trên đầu mình
+    marker.visible = !!me && sim.phase !== 'over';
+    if (me) { marker.position.set(me.x * S, me.y + 2.55 + Math.sin(t * 6) * 0.08, me.z * S); marker.rotation.y = t * 2; }
     drawScoreboard(sim); if (scoreBoard) scoreBoard.visible = false;
     var aim = st.aim; aimM.visible = !!aim;
     if (aim) { aimM.position.set(aim.x * S, 0.025, aim.z * S); aimM.rotation.y = t * 1.5; aimM.scale.setScalar(aim.on ? 1.7 + 0.15 * Math.sin(t * 12) : 1.3); aimM.children.forEach(function (m) { m.material.opacity = aim.on ? 0.95 : 0.45; }); }
-    // máy quay kiểu góc nhìn thứ ba (như game gốc): ngay sau lưng người mình đang điều khiển,
-    // cao vừa phải, nhìn qua lưới sang sân đối thủ. Kéo nhẹ về phía vòng bóng để luôn thấy chỗ cần chạy.
-    var fx = c.x * S, fz = c.z * S;
-    if (pl && pl.team === 0 && sim.phase === 'rally') { fx = fx * 0.6 + pl.x * S * 0.4; fz = Math.max(fz, pl.z * S); }
+    // máy quay góc nhìn thứ ba sau lưng nhân vật mình (đội Đỏ nhìn từ đầu sân bên kia).
+    // Tính trong hệ "phía mình" (z>0 là sân mình) rồi lật lại bằng F.
+    var c = me || { x: b.x * 0.5, z: 4 };
+    var fx = c.x * F * S, fz = c.z * F * S;
+    if (mine) { fx = fx * 0.6 + pl.x * F * S * 0.4; fz = Math.max(fz, pl.z * F * S); }
+    if (!me) { fx = b.x * S * 0.3; fz = 4 * S; }
     var dist = 10, up = 6.6 + Math.max(0, b.y - 4) * 0.2;
     var cz = Math.max(fz + dist, 10.5), cx = fx * 0.85;
     var lz = Math.min(fz - 3.5, -3.5), ly = 0 + Math.min(1.4, Math.max(0, b.y - 3) * 0.3);
-    camPos.lerp(tmpV.set(cx, up, cz), Math.min(1, dt * 6));
-    camLook.lerp(tmpV.set(fx * 0.75, ly, lz), Math.min(1, dt * 6));
-    if (st.snap) { camPos.set(cx, up, cz); camLook.set(fx * 0.75, ly, lz); st.snap = false; }
+    camPos.lerp(tmpV.set(cx * F, up, cz * F), Math.min(1, dt * 6));
+    camLook.lerp(tmpV.set(fx * 0.75 * F, ly, lz * F), Math.min(1, dt * 6));
+    if (st.snap) { camPos.set(cx * F, up, cz * F); camLook.set(fx * 0.75 * F, ly, lz * F); }
     camera.position.copy(camPos);
     if (st.shake > 0) camera.position.add(tmpV.set((Math.random() - 0.5) * st.shake, (Math.random() - 0.5) * st.shake, 0));
     camera.lookAt(camLook);

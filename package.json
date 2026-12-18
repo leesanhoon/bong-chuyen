@@ -1,0 +1,6 @@
+{
+  "name": "bong-chuyen",
+  "private": true,
+  "scripts": { "server": "node server/server.js", "test": "node tools/sim-test.js" },
+  "dependencies": { "ws": "^8.18.0" }
+}

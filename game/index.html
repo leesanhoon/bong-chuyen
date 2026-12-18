@@ -3,11 +3,11 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<title>Bóng Chuyền 3D — đỡ, chuyền, đập 4 đấu 4</title>
-<meta name="description" content="Game bóng chuyền 3D 4 đấu 4 chơi ngay trên trình duyệt. Chạy vào vòng tròn, đỡ bóng đúng lúc, bật nhảy đập và chắn bóng. Chơi được trên điện thoại.">
+<title>Bóng Chuyền 3D — chơi cùng bạn bè, 1 đấu 1 tới 4 đấu 4</title>
+<meta name="description" content="Game bóng chuyền 3D chơi cùng bạn bè trên trình duyệt máy tính. Mỗi người điều khiển một cầu thủ, từ 1 đấu 1 tới 4 đấu 4, ô trống do máy chơi.">
 <meta name="theme-color" content="#0e1424">
 <meta property="og:title" content="Bóng Chuyền 3D">
-<meta property="og:description" content="Đỡ, chuyền, đập, chắn — 4 đấu 4 với đội máy. Chơi ngay trên điện thoại.">
+<meta property="og:description" content="Tạo phòng, gửi link cho bạn bè. Mỗi người một cầu thủ, từ 1 đấu 1 tới 4 đấu 4.">
 <meta property="og:image" content="https://bongchuyen.tanninh.id.vn/og.png">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Ccircle cx='8' cy='8' r='7' fill='%23ffd23f'/%3E%3Cpath d='M3 4c4 2 6 6 5 11M13 4c-4 2-6 6-5 11' stroke='%232f6fe4' stroke-width='1.6' fill='none'/%3E%3C/svg%3E">
 <script>if(location.protocol==='http:'&&location.hostname==='bongchuyen.tanninh.id.vn')location.replace('https://'+location.host+location.pathname+location.search+location.hash)</script>
@@ -18,6 +18,68 @@
   body{font-family:'Be Vietnam Pro',sans-serif}
   canvas{position:fixed;left:0;top:0;display:block;touch-action:none;-webkit-touch-callout:none}
   .pre{position:absolute;opacity:0;font-weight:800}
+
+  #ui{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;z-index:5;color:#fff;font-family:'Be Vietnam Pro',sans-serif;pointer-events:none}
+  #ui.hidden{display:none}
+  #ui.menu,#ui.lobby{background:linear-gradient(180deg,rgba(8,12,26,.25),rgba(8,12,26,.75))}
+  #ui.over{align-items:flex-end;padding-bottom:12vh}
+  #ui>*{pointer-events:auto}
+  #ui .card{background:rgba(12,18,34,.92);border:1px solid rgba(255,255,255,.12);border-radius:18px;padding:28px 30px;width:min(440px,92vw);box-shadow:0 20px 60px rgba(0,0,0,.45)}
+  #ui .card.wide{width:min(860px,94vw);max-height:92vh;overflow:auto}
+  #ui h2{margin:0;font-size:44px;font-weight:800;color:#ffd23f;letter-spacing:.5px;line-height:1.05;text-shadow:0 3px 0 #1a1306}
+  #ui h2 span{color:#fff;font-size:.55em;vertical-align:middle;margin-left:6px}
+  #ui h3{margin:0;font-size:22px;font-weight:800}
+  #ui h3 b{color:#ffd23f;letter-spacing:2px}
+  #ui .sub{margin:8px 0 18px;color:rgba(255,255,255,.75);font-size:14px;line-height:1.5}
+  #ui .lbl{display:block;font-size:12px;font-weight:700;color:rgba(255,255,255,.7);margin-bottom:6px}
+  #ui input{font:inherit;font-size:16px;width:100%;box-sizing:border-box;padding:11px 14px;border-radius:10px;border:1px solid rgba(255,255,255,.22);background:rgba(255,255,255,.06);color:#fff;outline:none}
+  #ui input:focus{border-color:#ffd23f}
+  #ui button{font:inherit;font-weight:800;font-size:15px;padding:11px 16px;border-radius:10px;border:1px solid rgba(255,255,255,.22);background:rgba(255,255,255,.07);color:#fff;cursor:pointer;transition:background .15s,transform .08s}
+  #ui button:hover:not(:disabled){background:rgba(255,255,255,.15)}
+  #ui button:active:not(:disabled){transform:translateY(1px)}
+  #ui button:focus-visible{outline:2px solid #ffd23f;outline-offset:2px}
+  #ui button.primary{background:#ffd23f;color:#1a1306;border-color:#ffd23f}
+  #ui button.primary:hover{background:#ffe06e}
+  #ui button:disabled{cursor:default;opacity:.55}
+  #ui .row{display:flex;gap:10px;margin-top:12px}
+  #ui .row>button{flex:1}
+  #ui .row.join input{flex:1;text-transform:uppercase;letter-spacing:3px}
+  #ui .row.join button{flex:0 0 auto}
+  #ui .row.end{justify-content:flex-end;align-items:center}
+  #ui .row.end>button{flex:0 0 auto}
+  #ui .status{min-height:20px;margin:12px 0 0;color:#ffb4b4;font-size:13px}
+  #ui .keys{margin:6px 0 0;color:rgba(255,255,255,.55);font-size:12px;line-height:1.5}
+  #ui .lhead{display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap;margin-bottom:16px}
+  #ui .share{display:flex;gap:8px;flex:1;max-width:460px}
+  #ui .share input{font-size:13px;padding:9px 12px}
+  #ui .share button{white-space:nowrap;padding:9px 14px;font-size:13px}
+  #ui .settings{display:grid;grid-template-columns:1fr 1fr;gap:10px 18px;margin-bottom:6px}
+  #ui .set{display:flex;flex-direction:column;gap:6px}
+  #ui .set>span{font-size:12px;font-weight:700;color:rgba(255,255,255,.7)}
+  #ui .seg{display:flex;gap:4px;background:rgba(255,255,255,.05);padding:3px;border-radius:10px}
+  #ui .seg button{flex:1;padding:8px 6px;font-size:13px;border:0;background:transparent;border-radius:8px}
+  #ui .seg button.on{background:#ffd23f;color:#1a1306}
+  #ui .seg button:disabled.on{opacity:1}
+  #ui .tip{color:rgba(255,255,255,.65);font-size:13px;margin:12px 0 10px}
+  #ui .teams{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+  #ui .team{border-radius:12px;padding:12px;background:rgba(255,255,255,.04)}
+  #ui .team.t0{background:rgba(47,111,228,.1)} #ui .team.t1{background:rgba(226,59,59,.1)}
+  #ui .team.t0{border:1px solid rgba(79,141,255,.5)}
+  #ui .team.t1{border:1px solid rgba(255,90,90,.6)}
+  #ui .team.cpu p{color:rgba(255,255,255,.6);font-size:13px;margin:6px 0 0}
+  #ui .tname{font-weight:800;font-size:14px;margin-bottom:8px}
+  #ui .t0 .tname{color:#a9c7ff} #ui .t1 .tname{color:#ffb4b4}
+  #ui .slot{display:flex;justify-content:space-between;align-items:center;width:100%;margin-top:6px;padding:10px 12px;text-align:left}
+  #ui .slot .role{font-size:13px;color:rgba(255,255,255,.7);font-weight:700}
+  #ui .slot .who{font-size:14px;color:rgba(255,255,255,.5);font-weight:700}
+  #ui .slot.taken .who{color:#fff}
+  #ui .slot.me{background:rgba(255,210,63,.16);border-color:#ffd23f}
+  #ui .slot.me .who{color:#ffd23f}
+  #ui .watch{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+  #ui .watch span{font-size:12px;color:rgba(255,255,255,.65);background:rgba(255,255,255,.06);padding:4px 10px;border-radius:20px}
+  #ui .waiting{color:rgba(255,255,255,.7);font-size:14px;font-weight:700}
+  #ui .over-actions{display:flex;gap:12px}
+  @media (max-width:700px){#ui .settings,#ui .teams{grid-template-columns:1fr}}
   h1{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
 </style>
 </head>
@@ -25,6 +87,7 @@
 <h1>Bóng Chuyền 3D</h1>
 <span class="pre">Bóng chuyền</span><span class="pre" style="font-weight:400">Bóng chuyền</span><span class="pre" style="font-weight:600">Bóng chuyền</span>
 <canvas id="gl" aria-hidden="true"></canvas><canvas id="hud" aria-label="Màn chơi Bóng Chuyền 3D"></canvas>
+<div id="ui" class="hidden"></div>
 <script src="config.js?v=__V__"></script>
 <script src="logic.js?v=__V__"></script>
 <script src="vendor/three.js?v=__V__"></script>
