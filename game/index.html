@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Bóng Chuyền 3D — đỡ, chuyền, đập 6 đấu 6</title>
+<meta name="description" content="Game bóng chuyền 3D 6 đấu 6 chơi ngay trên trình duyệt. Chạy vào vòng tròn, đỡ bóng đúng lúc, bật nhảy đập và chắn bóng. Chơi được trên điện thoại.">
+<meta name="theme-color" content="#0e1424">
+<meta property="og:title" content="Bóng Chuyền 3D">
+<meta property="og:description" content="Đỡ, chuyền, đập, chắn — 6 đấu 6 với đội máy. Chơi ngay trên điện thoại.">
+<meta property="og:image" content="https://bongchuyen.tanninh.id.vn/og.png">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Ccircle cx='8' cy='8' r='7' fill='%23ffd23f'/%3E%3Cpath d='M3 4c4 2 6 6 5 11M13 4c-4 2-6 6-5 11' stroke='%232f6fe4' stroke-width='1.6' fill='none'/%3E%3C/svg%3E">
+<script>if(location.protocol==='http:'&&location.hostname==='bongchuyen.tanninh.id.vn')location.replace('https://'+location.host+location.pathname+location.search+location.hash)</script>
+<link rel="preload" href="fonts/be-vietnam-pro-vietnamese-800.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="fonts/fonts.css?v=__V__">
+<style>
+  html,body{margin:0;height:100%;background:#0e1424;overflow:hidden;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent;overscroll-behavior:none}
+  body{font-family:'Be Vietnam Pro',sans-serif}
+  canvas{position:fixed;left:0;top:0;display:block;touch-action:none;-webkit-touch-callout:none}
+  .pre{position:absolute;opacity:0;font-weight:800}
+  h1{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+</style>
+</head>
+<body>
+<h1>Bóng Chuyền 3D</h1>
+<span class="pre">Bóng chuyền</span><span class="pre" style="font-weight:400">Bóng chuyền</span><span class="pre" style="font-weight:600">Bóng chuyền</span>
+<canvas id="gl" aria-hidden="true"></canvas><canvas id="hud" aria-label="Màn chơi Bóng Chuyền 3D"></canvas>
+<script src="config.js?v=__V__"></script>
+<script src="logic.js?v=__V__"></script>
+<script src="vendor/three.js?v=__V__"></script>
+<script src="gfx3d.js?v=__V__"></script>
+<script src="main.js?v=__V__"></script>
+</body>
+</html>
