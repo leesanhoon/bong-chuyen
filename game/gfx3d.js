@@ -2,6 +2,7 @@
 (function (root) {
   'use strict';
   var THREE = root.THREE, VB = root.VB;
+  var S = 1.2; // giãn sân khi vẽ (luật vẫn tính theo sân 9x18) -> sân rộng, cầu thủ có chỗ chạy
   var Q = new URLSearchParams(location.search), CHEAP = Q.get('render') === 'cheap', MOBILE = (('ontouchstart' in window) || navigator.maxTouchPoints > 0) && Math.min(screen.width, screen.height) < 900;
   var renderer, scene, camera, W = 800, H = 600;
   var players = [], ballM, ballShadow, ringL, ringA, ringB, marker, trail = [], trailM, confetti = null;
@@ -25,7 +26,7 @@
     renderer.shadowMap.enabled = !CHEAP && !MOBILE; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     scene = new THREE.Scene();
     scene.background = new THREE.Color(0x0e1424);
-    scene.fog = new THREE.Fog(0x0e1424, 34, 70);
+    scene.fog = new THREE.Fog(0x0e1424, 45, 95);
     camera = new THREE.PerspectiveCamera(48, 1, 0.1, 200);
     scene.add(new THREE.HemisphereLight(0xdfe9ff, 0x3a2a20, 1.35));
     var sun = new THREE.DirectionalLight(0xffffff, 2.1);
@@ -44,7 +45,7 @@
       g.fillStyle = '#1aa89a'; g.fillRect(0, 0, w, h);
       for (var i = 0; i < 3000; i++) { g.fillStyle = 'rgba(255,255,255,' + (Math.random() * 0.03) + ')'; g.fillRect(Math.random() * w, Math.random() * h, 2, 2); }
     });
-    var floor = new THREE.Mesh(new THREE.PlaneGeometry(26, 40), new THREE.MeshLambertMaterial({ map: floorTex }));
+    var floor = new THREE.Mesh(new THREE.PlaneGeometry(40, 60), new THREE.MeshLambertMaterial({ map: floorTex }));
     floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; scene.add(floor);
     // mặt sân cam có vân gỗ nhẹ + đường kẻ
     var court = canvasTex(512, 1024, function (g, w, h) {
@@ -57,14 +58,14 @@
       g.beginPath(); g.moveTo(0, h / 2); g.lineTo(w, h / 2);
       g.moveTo(0, h / 2 - h / 6); g.lineTo(w, h / 2 - h / 6); g.moveTo(0, h / 2 + h / 6); g.lineTo(w, h / 2 + h / 6); g.stroke();
     });
-    var cm = new THREE.Mesh(new THREE.PlaneGeometry(9, 18), new THREE.MeshLambertMaterial({ map: court }));
+    var cm = new THREE.Mesh(new THREE.PlaneGeometry(9 * S, 18 * S), new THREE.MeshLambertMaterial({ map: court }));
     cm.rotation.x = -Math.PI / 2; cm.position.y = 0.005; cm.receiveShadow = true; scene.add(cm);
     // khán đài 3 phía + khán giả
     var standMat = lam(0x1d2740), stepMat = lam(0x27324f);
     var crowdGeo = new THREE.SphereGeometry(0.28, 8, 6), bodyGeo = new THREE.BoxGeometry(0.5, 0.5, 0.35);
     var nCrowd = CHEAP || MOBILE ? 420 : 900, heads = new THREE.InstancedMesh(crowdGeo, lam(0xffffff), nCrowd), bodies = new THREE.InstancedMesh(bodyGeo, lam(0xffffff), nCrowd);
     var m = new THREE.Matrix4(), col = new THREE.Color(), k = 0;
-    var sides = [{ x: -12.5, rot: Math.PI / 2, len: 30 }, { x: 12.5, rot: -Math.PI / 2, len: 30 }, { z: -19.5, rot: 0, len: 24 }];
+    var sides = [{ x: -15.5, rot: Math.PI / 2, len: 38 }, { x: 15.5, rot: -Math.PI / 2, len: 38 }, { z: -23.5, rot: 0, len: 30 }];
     sides.forEach(function (s, si) {
       for (var row = 0; row < 6; row++) {
         var step = new THREE.Mesh(new THREE.BoxGeometry(s.len, 0.6 + row * 0.6, 1.2), row % 2 ? stepMat : standMat);
@@ -94,19 +95,19 @@
     });
     led.wrapS = THREE.RepeatWrapping; ledTex = led;
     var ledMat = new THREE.MeshBasicMaterial({ map: led, toneMapped: false });
-    [[-10.6, 0, Math.PI / 2, 30], [10.6, 0, -Math.PI / 2, 30], [0, -17.4, 0, 22]].forEach(function (b) {
+    [[-13.4, 0, Math.PI / 2, 38], [13.4, 0, -Math.PI / 2, 38], [0, -21.4, 0, 28]].forEach(function (b) {
       var t = led.clone(); t.needsUpdate = true; t.repeat.set(b[3] / 8, 1); t.wrapS = THREE.RepeatWrapping;
       var mm = new THREE.Mesh(new THREE.BoxGeometry(b[3], 0.8, 0.15), [lam(0x111522), lam(0x111522), lam(0x111522), lam(0x111522), new THREE.MeshBasicMaterial({ map: t }), lam(0x111522)]);
       mm.position.set(b[0], 0.4, b[1]); mm.rotation.y = b[2]; scene.add(mm); ledBoards.push(t);
     });
     // đèn trần
     var lampMat = new THREE.MeshBasicMaterial({ color: 0xfff6dd });
-    for (var i = -2; i <= 2; i++) for (var j = -1; j <= 1; j += 2) { var l = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.15, 0.6), lampMat); l.position.set(j * 6, 14, i * 7); scene.add(l); }
+    for (var i = -2; i <= 2; i++) for (var j = -1; j <= 1; j += 2) { var l = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.15, 0.6), lampMat); l.position.set(j * 8, 16, i * 8.5); scene.add(l); }
     // bảng điểm treo
     scoreTex = canvasTex(512, 160, function () {});
     var sb = new THREE.Mesh(new THREE.BoxGeometry(6.4, 2, 0.3), [lam(0x0b0f1a), lam(0x0b0f1a), lam(0x0b0f1a), lam(0x0b0f1a), new THREE.MeshBasicMaterial({ map: scoreTex }), new THREE.MeshBasicMaterial({ map: scoreTex })]);
-    sb.position.set(0, 10.5, -13); scene.add(sb); scoreBoard = sb;
-    var wire = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 4), lam(0x333333)); wire.position.set(0, 13.5, -13); scene.add(wire);
+    sb.position.set(0, 11.5, -16); scene.add(sb); scoreBoard = sb;
+    var wire = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 4), lam(0x333333)); wire.position.set(0, 14.5, -16); scene.add(wire);
   }
   var scoreBoard = null, crowd = null, ledTex = null, ledBoards = [], scoreTex = null, lastScoreKey = '';
   function drawScoreboard(sim) {
@@ -128,18 +129,18 @@
       for (var x = 0; x <= w; x += 8) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x, h); g.stroke(); }
       for (var y = 0; y <= h; y += 8) { g.beginPath(); g.moveTo(0, y); g.lineTo(w, y); g.stroke(); }
     });
-    netTex.wrapS = netTex.wrapT = THREE.RepeatWrapping; netTex.repeat.set(10, 1.2);
+    netTex.wrapS = netTex.wrapT = THREE.RepeatWrapping; netTex.repeat.set(12, 1.2);
     var nh = VB ? (root.TUNE.netH.value) : 2.3;
-    var net = new THREE.Mesh(new THREE.PlaneGeometry(9.8, 1), new THREE.MeshLambertMaterial({ map: netTex, transparent: true, side: THREE.DoubleSide, alphaTest: 0.3 }));
+    var net = new THREE.Mesh(new THREE.PlaneGeometry(9.8 * S, 1), new THREE.MeshLambertMaterial({ map: netTex, transparent: true, side: THREE.DoubleSide, alphaTest: 0.3 }));
     net.position.set(0, nh - 0.5, 0); scene.add(net);
-    var band = new THREE.Mesh(new THREE.BoxGeometry(9.8, 0.08, 0.04), lam(0xffffff)); band.position.set(0, nh - 0.04, 0); scene.add(band);
+    var band = new THREE.Mesh(new THREE.BoxGeometry(9.8 * S, 0.08, 0.04), lam(0xffffff)); band.position.set(0, nh - 0.04, 0); scene.add(band);
     var band2 = band.clone(); band2.position.y = nh - 1; scene.add(band2);
-    [-5.1, 5.1].forEach(function (x) {
+    [-5.1 * S, 5.1 * S].forEach(function (x) {
       var p = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, nh + 0.2, 10), postMat); p.position.set(x, (nh + 0.2) / 2, 0); p.castShadow = true; scene.add(p);
       var pad = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.15, 1.6, 10), lam(0x2f6fe4)); pad.position.set(x, 0.8, 0); scene.add(pad);
-      var ant = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, 1.6, 6), new THREE.MeshLambertMaterial({ color: 0xffffff })); ant.position.set(Math.sign(x) * 4.5, nh + 0.3, 0); scene.add(ant);
+      var ant = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, 1.6, 6), new THREE.MeshLambertMaterial({ color: 0xffffff })); ant.position.set(Math.sign(x) * 4.5 * S, nh + 0.3, 0); scene.add(ant);
       var antR = new THREE.Mesh(new THREE.CylinderGeometry(0.017, 0.017, 0.2, 6), lam(0xe23b3b));
-      for (var i = 0; i < 4; i++) { var a = antR.clone(); a.position.set(Math.sign(x) * 4.5, nh - 0.3 + i * 0.4, 0); scene.add(a); }
+      for (var i = 0; i < 4; i++) { var a = antR.clone(); a.position.set(Math.sign(x) * 4.5 * S, nh - 0.3 + i * 0.4, 0); scene.add(a); }
     });
   }
 
@@ -195,7 +196,7 @@
     var sh = new THREE.Mesh(GEO.shadow, new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.28, depthWrite: false }));
     sh.rotation.x = -Math.PI / 2; sh.position.y = 0.012; scene.add(sh);
     scene.add(grp);
-    grp.scale.setScalar(1.05);
+    grp.scale.setScalar(0.95);
     return { g: grp, body: body, head: headG, armL: armL, armR: armR, legL: legL, legR: legR, sh: sh, ph: Math.random() * 6, face: team === 0 ? 0 : Math.PI };
   }
 
@@ -262,11 +263,11 @@
     if (ledBoards.length) for (i = 0; i < ledBoards.length; i++) ledBoards[i].offset.x = (t * 0.05) % 1;
     for (i = 0; i < 12; i++) {
       p = sim.players[i]; v = players[i];
-      v.g.position.set(p.x, p.y, p.z);
+      v.g.position.set(p.x * S, p.y, p.z * S);
       var df = p.face - v.face; while (df > Math.PI) df -= Math.PI * 2; while (df < -Math.PI) df += Math.PI * 2;
       v.face += df * Math.min(1, dt * 12); v.g.rotation.y = v.face;
       pose(v, p, sim, dt, t);
-      v.sh.position.set(p.x, 0.012, p.z); var ss = 1 - Math.min(0.5, p.y * 0.4); v.sh.scale.setScalar(ss);
+      v.sh.position.set(p.x * S, 0.012, p.z * S); var ss = 1 - Math.min(0.5, p.y * 0.4); v.sh.scale.setScalar(ss);
     }
     // khán giả nhún khi ghi điểm
     if (crowd && (st.hype > 0 || !CHEAP)) {
@@ -280,37 +281,38 @@
       }
     }
     var b = sim.ball;
-    ballM.position.set(b.x, b.y, b.z); ballM.rotation.x = b.spin; ballM.rotation.z = b.spin * 0.4;
-    ballShadow.position.set(b.x, 0.014, b.z); var bs = Math.max(0.15, 0.45 - b.y * 0.04); ballShadow.scale.setScalar(bs); ballShadow.material.opacity = 0.35 - Math.min(0.2, b.y * 0.02);
+    ballM.position.set(b.x * S, b.y, b.z * S); ballM.rotation.x = b.spin; ballM.rotation.z = b.spin * 0.4;
+    ballShadow.position.set(b.x * S, 0.014, b.z * S); var bs = Math.max(0.15, 0.45 - b.y * 0.04); ballShadow.scale.setScalar(bs); ballShadow.material.opacity = 0.35 - Math.min(0.2, b.y * 0.02);
     // vệt bóng
-    trailBuf.unshift(b.x, b.y, b.z); trailBuf.length = 42;
+    trailBuf.unshift(b.x * S, b.y, b.z * S); trailBuf.length = 42;
     var pos = trailM.geometry.attributes.position, spd = Math.hypot(b.vx, b.vy, b.vz);
-    for (i = 0; i < 14; i++) { pos.setXYZ(i, trailBuf[i * 3] || b.x, trailBuf[i * 3 + 1] || b.y, trailBuf[i * 3 + 2] || b.z); }
+    for (i = 0; i < 14; i++) { pos.setXYZ(i, trailBuf[i * 3] || b.x * S, trailBuf[i * 3 + 1] || b.y, trailBuf[i * 3 + 2] || b.z * S); }
     pos.needsUpdate = true; trailM.visible = b.spike && spd > 9 && sim.phase === 'rally';
     // vòng chỉ chỗ rơi
     var pl = sim.plan, showL = sim.phase === 'rally' && pl && pl.team === 0 && pl.kind !== 'spike' && !(pl.kind === 'set' && pl.idx !== sim.ctrl);
     ringL.visible = !!showL;
     if (showL) {
       var tl = Math.max(0, pl.tc - sim.t), sc = 1 + Math.min(1.4, tl * 0.9);
-      ringL.position.set(pl.x, 0.02, pl.z); ringL.scale.setScalar(sc);
+      ringL.position.set(pl.x * S, 0.02, pl.z * S); ringL.scale.setScalar(sc);
       var me = sim.pl(0, sim.ctrl), near = Math.hypot(me.x - pl.x, me.z - pl.z) < sim.D.reach * 0.9;
       ringL.material.color.setHex(pl.out ? 0xff5a5a : near ? 0x6dff8a : 0xffffff);
-      ringB.visible = true; ringB.position.set(pl.lx, 0.021, pl.lz);
+      ringB.visible = true; ringB.position.set(pl.lx * S, 0.021, pl.lz * S);
     } else ringB.visible = false;
     var showA = sim.phase === 'rally' && pl && pl.team === 0 && (pl.kind === 'spike' || pl.kind === 'set') && sim.ctrl === (pl.kind === 'spike' ? pl.idx : sim.nextAtk[0]);
     ringA.visible = !!(showA && pl.kind === 'spike');
-    if (ringA.visible) { ringA.position.set(pl.x, 0.022, pl.z + 0.3); ringA.scale.setScalar(1 + 0.12 * Math.sin(t * 10)); }
+    if (ringA.visible) { ringA.position.set(pl.x * S, 0.022, (pl.z + 0.3) * S); ringA.scale.setScalar(1 + 0.12 * Math.sin(t * 10)); }
     var c = sim.pl(0, sim.ctrl);
-    marker.position.set(c.x, c.y + 2.75 + Math.sin(t * 6) * 0.08, c.z); marker.rotation.y = t * 2;
+    marker.position.set(c.x * S, c.y + 2.55 + Math.sin(t * 6) * 0.08, c.z * S); marker.rotation.y = t * 2;
     marker.visible = sim.phase !== 'over';
-    drawScoreboard(sim); if (scoreBoard) scoreBoard.visible = W > H;
+    drawScoreboard(sim); if (scoreBoard) scoreBoard.visible = false;
     // máy quay: phía sau sân nhà, bám theo người điều khiển
-    var portrait = H > W, tx = c.x * 0.6 + b.x * 0.12, back = portrait ? 16.5 : 15.2, up = portrait ? 9.6 : 8.4;
+    // máy quay lùi xa sau biên ngang sân nhà, thấp vừa phải để thấy chiều sâu sang sân đối thủ
+    var portrait = H > W, tx = (c.x * 0.5 + b.x * 0.12) * S, back = portrait ? 22 : 19.5, up = portrait ? 14 : 12.8;
     if (sim.phase === 'serve' && sim.serveTeam === 0) { tx = c.x * 0.6; }
-    camPos.lerp(tmpV.set(tx, up, portrait ? Math.max(back, c.z + 7) : back), Math.min(1, dt * 3));
-    var ly = 1.3 + Math.min(1.5, Math.max(0, b.y - 3) * 0.3);
-    camLook.lerp(tmpV.set(tx * 0.8, ly, -0.6 - (portrait ? 1.2 : 0)), Math.min(1, dt * 3.5));
-    if (st.snap) { camPos.set(tx, up, back); camLook.set(tx * 0.8, ly, -0.6); st.snap = false; }
+    camPos.lerp(tmpV.set(tx, up, Math.max(back, c.z * S + 8)), Math.min(1, dt * 3));
+    var ly = 0.4 + Math.min(1.2, Math.max(0, b.y - 3) * 0.25);
+    camLook.lerp(tmpV.set(tx * 0.7, ly, -1.6 - (portrait ? 1.2 : 0)), Math.min(1, dt * 3.5));
+    if (st.snap) { camPos.set(tx, up, back); camLook.set(tx * 0.7, ly, -1.6); st.snap = false; }
     camera.position.copy(camPos);
     if (st.shake > 0) camera.position.add(tmpV.set((Math.random() - 0.5) * st.shake, (Math.random() - 0.5) * st.shake, 0));
     camera.lookAt(camLook);
@@ -319,11 +321,11 @@
   function resize(w, h) {
     W = w; H = h; renderer.setSize(w, h, false);
     camera.aspect = w / h;
-    var hf = 66 * Math.PI / 180, vf = 2 * Math.atan(Math.tan(hf / 2) / camera.aspect) * 180 / Math.PI;
-    camera.fov = Math.max(46, Math.min(78, vf)); camera.updateProjectionMatrix();
+    var hf = 68 * Math.PI / 180, vf = 2 * Math.atan(Math.tan(hf / 2) / camera.aspect) * 180 / Math.PI;
+    camera.fov = Math.max(44, Math.min(80, vf)); camera.updateProjectionMatrix();
   }
   function project(x, y, z) {
-    tmpV.set(x, y, z).project(camera);
+    tmpV.set(x * S, y, z * S).project(camera);
     return { x: (tmpV.x + 1) / 2 * W, y: (1 - tmpV.y) / 2 * H, vis: tmpV.z < 1 };
   }
   function info() { return renderer.info.render; }

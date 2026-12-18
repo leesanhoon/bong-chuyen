@@ -123,7 +123,7 @@
     var seed = Q.get('seed') ? +Q.get('seed') : (Math.random() * 1e9) | 0;
     game.sim = new VB.Sim({ diff: store.diff, format: store.format, seed: seed });
     game.scene = 'play'; game.paused = false; game.pops = []; game.snap = true; game.hype = 0; game.banner = null;
-    game.help = store.plays < 2 ? 14 : 0;
+    game.help = store.plays < 2 ? 10 : 0;
     store.plays++; save();
     SFX.whistle();
   }
@@ -313,11 +313,11 @@
   function drawHelp() {
     var lines = IS_TOUCH ? ['Kéo cần bên trái để chạy', 'Nút vàng: phát / đỡ / đập / chắn', 'Vòng trắng = chỗ bóng rơi', 'Vòng vàng = chỗ bật nhảy đập']
       : ['← ↑ → ↓ / WASD: chạy', 'SPACE: phát / đỡ / đập / chắn', 'J: bỏ nhỏ   •   P: tạm dừng   •   H: ẩn/hiện', 'Vòng trắng = chỗ bóng rơi, vòng vàng = chỗ đập'];
-    var w = Math.min(330 * U, W - 20), h = (lines.length * 20 + 24) * U, x = 10 * U, y = 70 * U;
+    var w = Math.min(300 * U, W - 20), h = (lines.length * 18 + 20) * U, x = 10 * U, y = 70 * U;
     if (IS_TOUCH || W < 700) x = (W - w) / 2;
     ctx.globalAlpha = Math.min(1, game.help);
     rrect(x, y, w, h, 12 * U, 'rgba(10,14,26,0.8)');
-    lines.forEach(function (l, i) { txt(l, x + 14 * U, y + 22 * U + i * 20 * U, 12 * U, i === 1 ? '#ffd23f' : '#fff', 'left', 600); });
+    lines.forEach(function (l, i) { txt(l, x + 12 * U, y + 19 * U + i * 18 * U, 10.5 * U, i === 1 ? '#ffd23f' : '#fff', 'left', 600); });
     ctx.globalAlpha = 1;
   }
   function drawPause() {
