@@ -339,6 +339,9 @@
     camera.lookAt(camLook);
     renderer.render(scene, camera);
   }
+  // tự chỉnh độ nét theo tốc độ thật của máy (pace.js)
+  var pace = null;
+  function tickPace(dt) { if (!pace) pace = PACE({ get: function () { return renderer.getPixelRatio(); }, set: function (k) { renderer.setPixelRatio(k); } }); pace.tick(document.hidden ? 1 : dt); }
   function resize(w, h) {
     W = w; H = h; renderer.setSize(w, h, false);
     camera.aspect = w / h;
@@ -356,5 +359,5 @@
     return { x: hit.x / S, z: hit.z / S };
   }
   function info() { return renderer.info.render; }
-  root.GFX3 = { init: init, draw: draw, resize: resize, project: project, unproject: unproject, info: info };
+  root.GFX3 = { init: init, pace: tickPace, draw: draw, resize: resize, project: project, unproject: unproject, info: info };
 })(window);

@@ -534,7 +534,7 @@
   function frame(now) {
     var clk = window.GAME_CLOCK ? window.GAME_CLOCK.now() * 1000 : now;
     if (!last) last = clk;
-    var d = Math.min(0.1, (clk - last) / 1000); last = clk;
+    G3.pace((clk - last) / 1000); var d = Math.min(0.1, (clk - last) / 1000); last = clk;
     var n = Math.ceil(d / DT - 1e-6); if (n > 0) { var hh = d / n; for (var i = 0; i < n; i++) update(hh); }
     render(d);
     requestAnimationFrame(frame);
